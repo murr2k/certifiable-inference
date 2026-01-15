@@ -6,7 +6,109 @@ This document explains how the Certifiable Inference Engine achieves bit-perfect
 
 ---
 
-## 1. The Determinism Problem
+## 1. Why This Exists: Bridging Two Worlds
+
+### 1.1 The Traditional Embedded World
+
+Safety-critical embedded systems have always used techniques like:
+- **Fixed-point arithmetic** (no FPU needed, deterministic)
+- **Static memory allocation** (no heap fragmentation)
+- **Bounded execution time** (WCET analysis possible)
+
+This is standard practice for flight controllers, engine control units, medical infusion pumps, and industrial PLCs.
+
+### 1.2 The Neural Network Revolution
+
+Now there's enormous pressure to add AI to these same systems:
+
+| Domain | AI Application | Why It's Wanted |
+|--------|----------------|-----------------|
+| **Automotive** | Pedestrian detection, lane keeping | Autonomous driving |
+| **Aerospace** | Sensor fusion, anomaly detection | Pilot assistance, drones |
+| **Medical** | Image analysis (X-ray, CT, MRI) | Faster/better diagnosis |
+| **Industrial** | Predictive maintenance, defect detection | Reduce downtime |
+
+### 1.3 The Problem: Incompatible Worlds
+
+```mermaid
+flowchart LR
+    subgraph ML["Modern ML World"]
+        A["PyTorch / TensorFlow"]
+        B["IEEE-754 floating point"]
+        C["Dynamic allocation"]
+        D["GPU-optimized"]
+    end
+
+    subgraph Safety["Safety-Critical World"]
+        E["MISRA-C compliant"]
+        F["Fixed-point / integer"]
+        G["Static allocation"]
+        H["Deterministic timing"]
+    end
+
+    ML <--> |"Incompatible"| Safety
+```
+
+You can't deploy a PyTorch model on an avionics system because:
+1. **Non-reproducible results** - certification requires identical outputs
+2. **Unpredictable timing** - can't prove worst-case execution time
+3. **Dynamic memory** - heap fragmentation over time
+4. **Certification burden** - certifying PyTorch is essentially impossible
+
+### 1.4 Where This Project Fits
+
+**Certifiable Inference bridges these worlds:**
+
+```mermaid
+flowchart TD
+    A["Train model in PyTorch\n(research/development)"]
+    B["Quantize weights to Q16.16\n(tools/quantize.py)"]
+    C["Deploy on Certifiable Inference\n(production/safety-critical)"]
+    D["Certify for DO-178C / ISO 26262\n(regulatory approval)"]
+
+    A --> B --> C --> D
+```
+
+It's an **inference-only runtime** - you train with normal tools, then deploy the frozen model on this deterministic engine.
+
+### 1.5 Concrete Use Cases
+
+**Automotive ADAS (ISO 26262)**
+```
+Camera → CNN (object detection) → "Pedestrian at 10m" → Brake decision
+         ↑
+    Must be deterministic - same image = same detection, always
+```
+
+**Medical Imaging (IEC 62304)**
+```
+X-ray image → CNN (anomaly detection) → "Possible nodule at coordinates X,Y"
+              ↑
+    Must be reproducible - regulatory audit requires identical results
+```
+
+**Avionics (DO-178C)**
+```
+Sensor array → NN (sensor fusion) → Filtered position estimate
+               ↑
+    Must have bounded timing - can't miss a control loop deadline
+```
+
+### 1.6 Why Not TensorFlow Lite?
+
+| Aspect | TF Lite (int8) | Certifiable Inference |
+|--------|----------------|----------------------|
+| Certification evidence | None | SRS traceability |
+| Dynamic allocation | Yes (arena) | Zero |
+| Code complexity | ~100K+ lines | ~500 lines |
+| Audit feasibility | Impractical | Designed for it |
+| Platform variance | Possible | Impossible by design |
+
+**In short**: This isn't replacing PyTorch. It's the last mile - where a trained model gets deployed in systems where failure means injury or death, and regulators demand proof that it works correctly, every time.
+
+---
+
+## 2. The Determinism Problem
 
 Standard machine learning frameworks (PyTorch, TensorFlow, ONNX Runtime) produce non-deterministic results due to:
 
@@ -25,7 +127,7 @@ For safety-critical systems requiring certification (DO-178C, ISO 26262, IEC 623
 
 ---
 
-## 2. The Solution: Fixed-Point Arithmetic
+## 3. The Solution: Fixed-Point Arithmetic
 
 ### 2.1 Q16.16 Number Format
 
@@ -83,7 +185,7 @@ The 16-bit fractional precision introduces quantization error. Mitigation strate
 
 ---
 
-## 3. System Architecture
+## 4. System Architecture
 
 ### 3.1 Component Hierarchy
 
@@ -158,7 +260,7 @@ flowchart TD
 
 ---
 
-## 4. Memory Management
+## 5. Memory Management
 
 ### 4.1 Zero Dynamic Allocation
 
@@ -219,7 +321,7 @@ flowchart LR
 
 ---
 
-## 5. Determinism Guarantees
+## 6. Determinism Guarantees
 
 ### 5.1 Sources of Determinism
 
@@ -259,7 +361,7 @@ ReLU              | O(N)                 | None (branchless possible)
 
 ---
 
-## 6. Complete Inference Example
+## 7. Complete Inference Example
 
 The `examples/xor_gate.c` demonstrates a complete neural network:
 
@@ -320,7 +422,7 @@ Logic: `Output = H1 - 2×H2` implements `OR AND NOT AND` = `XOR`
 
 ---
 
-## 7. Certification Support
+## 8. Certification Support
 
 ### 7.1 Requirements Traceability
 
@@ -357,7 +459,7 @@ fixed_t fx_vector_dot(const fixed_t* a, const fixed_t* b, uint16_t len);
 
 ---
 
-## 8. Limitations and Constraints
+## 9. Limitations and Constraints
 
 ### 8.1 Numerical Range
 
@@ -389,7 +491,7 @@ The engine prioritizes **correctness over speed**.
 
 ---
 
-## 9. Getting Started
+## 10. Getting Started
 
 ### 9.1 Build
 
@@ -418,7 +520,7 @@ make
 
 ---
 
-## 10. Summary
+## 11. Summary
 
 The Certifiable Inference Engine achieves deterministic AI inference through:
 
