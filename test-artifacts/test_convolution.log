@@ -1,0 +1,38 @@
+╔═══════════════════════════════════════════════╗
+║   SpeyTech Certifiable Inference Engine      ║
+║   Convolution Test Suite                     ║
+╚═══════════════════════════════════════════════╝
+
+Test: Basic 3×3 Convolution
+────────────────────────────
+  ✓ All output values = 9
+  ✓ Output rows = 3
+  ✓ Output cols = 3
+
+Test: Identity Kernel (No Change)
+──────────────────────────────────
+  ✓ Identity kernel preserves center values
+
+Test: Horizontal Edge Detection (Sobel)
+────────────────────────────────────────
+  ✓ Horizontal edge detected (value = 4)
+
+Test: Vertical Edge Detection (Sobel)
+──────────────────────────────────────
+  ✓ Vertical edge detected (value = 4)
+
+Test: Deterministic Behavior (Repeatability)
+─────────────────────────────────────────────
+  ✓ Repeated convolution produces identical results
+
+Test: Zero Kernel (Output = 0)
+───────────────────────────────
+  ✓ Zero kernel produces zero output
+
+═══════════════════════════════════════════════
+Test Results Summary
+═══════════════════════════════════════════════
+Tests passed: 8
+Tests failed: 0
+
+✅ All tests passed! Convolution implementation verified.

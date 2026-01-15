@@ -1,0 +1,54 @@
+╔═══════════════════════════════════════════════╗
+║   SpeyTech Certifiable Inference Engine       ║
+║   Sobel Edge Detection Demonstration          ║
+╚═══════════════════════════════════════════════╝
+
+Input Image: Vertical Bar (8×8):
+    .   .   .   1   1   .   .   . 
+    .   .   .   1   1   .   .   . 
+    .   .   .   1   1   .   .   . 
+    .   .   .   1   1   .   .   . 
+    .   .   .   1   1   .   .   . 
+    .   .   .   1   1   .   .   . 
+    .   .   .   1   1   .   .   . 
+    .   .   .   1   1   .   .   . 
+
+Sobel Vertical Kernel (detects vertical edges):
+  ┌─────────────┐
+  │ -1   0   1  │
+  │ -2   0   2  │
+  │ -1   0   1  │
+  └─────────────┘
+
+Applying Sobel filter...
+
+Edge Detection Result (values) (6×6):
+    .   4   4  -4  -4   . 
+    .   4   4  -4  -4   . 
+    .   4   4  -4  -4   . 
+    .   4   4  -4  -4   . 
+    .   4   4  -4  -4   . 
+    .   4   4  -4  -4   . 
+
+Edge Map (+ = rising edge, - = falling edge) (6×6):
+   .  +  +  -  -  . 
+   .  +  +  -  -  . 
+   .  +  +  -  -  . 
+   .  +  +  -  -  . 
+   .  +  +  -  -  . 
+   .  +  +  -  -  . 
+
+═══════════════════════════════════════════════
+Analysis:
+───────────────────────────────────────────────
+  • Rising edges (dark→light):  12 pixels
+  • Falling edges (light→dark): 12 pixels
+  • Flat regions (no gradient): 12 pixels
+
+✅ Edge Detection Verified!
+
+This demonstrates:
+  • Bit-perfect convolution operation
+  • Correct Sobel gradient computation
+  • Deterministic edge detection
+  • Foundation for autonomous perception

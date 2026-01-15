@@ -1,0 +1,9 @@
+Running deterministic hash table tests...
+
+✓ test_init passed
+✓ test_insert_and_get passed
+✓ test_duplicate_key passed
+✓ test_not_found passed
+✓ test_iterate passed
+
+✅ All tests passed!
