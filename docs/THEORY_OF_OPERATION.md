@@ -31,12 +31,10 @@ For safety-critical systems requiring certification (DO-178C, ISO 26262, IEC 623
 
 Instead of IEEE-754 floating-point, this engine uses Q16.16 fixed-point:
 
-```
-┌────────────────────────────────────────────────────────────────┐
-│  31  30  ...  16 │ 15  14  ...  1   0                         │
-│    Integer Part   │   Fractional Part                          │
-│    (16 bits)      │   (16 bits)                                │
-└────────────────────────────────────────────────────────────────┘
+```mermaid
+packet-beta
+  0-15: "Fractional Part (16 bits)"
+  16-31: "Integer Part (16 bits)"
 ```
 
 **Properties:**
@@ -89,91 +87,73 @@ The 16-bit fractional precision introduces quantization error. Mitigation strate
 
 ### 3.1 Component Hierarchy
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                    APPLICATION LAYER                            │
-│         (Neural Network Models, Image Processing)               │
-├─────────────────────────────────────────────────────────────────┤
-│                    INFERENCE LAYER                              │
-│  ┌─────────────┐  ┌─────────────┐  ┌─────────────────────────┐ │
-│  │ Convolution │  │   Pooling   │  │   Dense Layers          │ │
-│  │ (conv2d)    │  │ (maxpool)   │  │   (matmul + bias)       │ │
-│  └──────┬──────┘  └──────┬──────┘  └───────────┬─────────────┘ │
-│         │                │                     │                │
-│         └────────────────┼─────────────────────┘                │
-│                          │                                      │
-├──────────────────────────┼──────────────────────────────────────┤
-│                    MATH LAYER                                   │
-│  ┌─────────────┐  ┌──────┴──────┐  ┌─────────────────────────┐ │
-│  │   Matrix    │  │ Activations │  │   Deterministic Hash    │ │
-│  │ Operations  │  │ (ReLU, etc) │  │   (model metadata)      │ │
-│  └──────┬──────┘  └─────────────┘  └─────────────────────────┘ │
-│         │                                                       │
-├─────────┼───────────────────────────────────────────────────────┤
-│         │          FOUNDATION LAYER                             │
-│  ┌──────┴──────────────────────────────────────────────────┐   │
-│  │              Q16.16 Fixed-Point Arithmetic               │   │
-│  │     fixed_mul() | fixed_div() | fixed_add/sub()          │   │
-│  └──────────────────────────────────────────────────────────┘   │
-└─────────────────────────────────────────────────────────────────┘
+```mermaid
+block-beta
+  columns 3
+
+  block:app:3
+    columns 3
+    A["APPLICATION LAYER"]
+  end
+
+  space:3
+
+  block:inference:3
+    columns 3
+    B["Convolution\n(conv2d)"]
+    C["Pooling\n(maxpool)"]
+    D["Dense Layers\n(matmul + bias)"]
+  end
+
+  space:3
+
+  block:math:3
+    columns 3
+    E["Matrix\nOperations"]
+    F["Activations\n(ReLU, etc)"]
+    G["Deterministic Hash\n(model metadata)"]
+  end
+
+  space:3
+
+  block:foundation:3
+    columns 3
+    H["Q16.16 Fixed-Point Arithmetic\nfixed_mul() | fixed_div() | fixed_add/sub()"]
+  end
+
+  app --> inference
+  inference --> math
+  math --> foundation
 ```
 
 ### 3.2 Data Flow: Dense Neural Network
 
 A typical dense layer computes: `y = activation(W × x + b)`
 
-```
-     Input Vector (x)
-          │
-          ▼
-    ┌─────────────┐
-    │   GEMM      │  Matrix multiply: W × x
-    │ (64-bit acc)│  Uses fx_matrix_mul()
-    └─────┬───────┘
-          │
-          ▼
-    ┌─────────────┐
-    │  Bias Add   │  Element-wise: + b
-    │             │  Uses fx_matrix_add_bias()
-    └─────┬───────┘
-          │
-          ▼
-    ┌─────────────┐
-    │ Activation  │  Non-linearity: ReLU(x)
-    │             │  Uses fx_relu()
-    └─────┬───────┘
-          │
-          ▼
-     Output Vector (y)
+```mermaid
+flowchart TD
+    A[/"Input Vector (x)"/]
+    B["GEMM (64-bit acc)\nMatrix multiply: W × x\nUses fx_matrix_mul()"]
+    C["Bias Add\nElement-wise: + b\nUses fx_matrix_add_bias()"]
+    D["Activation\nNon-linearity: ReLU(x)\nUses fx_relu()"]
+    E[/"Output Vector (y)"/]
+
+    A --> B --> C --> D --> E
 ```
 
 ### 3.3 Data Flow: Convolutional Neural Network
 
 A CNN layer pipeline: `Conv2D → ReLU → MaxPool`
 
-```
-   Input Feature Map (H × W)
-          │
-          ▼
-    ┌─────────────┐
-    │   Conv2D    │  Sliding window dot product
-    │  (valid)    │  Output: (H-KH+1) × (W-KW+1)
-    └─────┬───────┘
-          │
-          ▼
-    ┌─────────────┐
-    │    ReLU     │  max(0, x) element-wise
-    │             │
-    └─────┬───────┘
-          │
-          ▼
-    ┌─────────────┐
-    │  MaxPool    │  2×2 windows, stride 2
-    │   2×2       │  Output: H/2 × W/2
-    └─────┬───────┘
-          │
-          ▼
-   Output Feature Map
+```mermaid
+flowchart TD
+    A[/"Input Feature Map (H × W)"/]
+    B["Conv2D (valid)\nSliding window dot product\nOutput: (H-KH+1) × (W-KW+1)"]
+    C["ReLU\nmax(0, x) element-wise"]
+    D["MaxPool 2×2\n2×2 windows, stride 2\nOutput: H/2 × W/2"]
+    E[/"Output Feature Map"/]
+
+    A --> B --> C --> D --> E
 ```
 
 ---
@@ -216,13 +196,25 @@ All operations use O(1) stack space:
 
 Matrices use row-major ordering for cache efficiency:
 
-```
-Logical View:          Memory Layout:
-┌─────────────┐        ┌───┬───┬───┬───┬───┬───┐
-│ [0,0] [0,1] │   →    │ 0 │ 1 │ 2 │ 3 │ 4 │ 5 │
-│ [1,0] [1,1] │        └───┴───┴───┴───┴───┴───┘
-│ [2,0] [2,1] │         Element [i][j] at index: i * cols + j
-└─────────────┘
+```mermaid
+flowchart LR
+    subgraph Logical["Logical View (3×2)"]
+        direction TB
+        L1["[0,0] [0,1]"]
+        L2["[1,0] [1,1]"]
+        L3["[2,0] [2,1]"]
+    end
+
+    subgraph Memory["Memory Layout (contiguous)"]
+        direction LR
+        M["| 0 | 1 | 2 | 3 | 4 | 5 |"]
+    end
+
+    Logical --> Memory
+
+    subgraph Formula["Index Formula"]
+        F["Element [i][j] at index: i × cols + j"]
+    end
 ```
 
 ---
@@ -273,37 +265,44 @@ The `examples/xor_gate.c` demonstrates a complete neural network:
 
 ### 6.1 Network Architecture
 
-```
-Input Layer       Hidden Layer        Output Layer
-(2 neurons)       (2 neurons)         (1 neuron)
+```mermaid
+flowchart LR
+    subgraph Input["Input Layer\n(2 neurons)"]
+        A["A"]
+        B["B"]
+    end
 
-   [A]  ────┬────→  [H1]  ────┬────→  [Out]
-            │                 │
-   [B]  ────┴────→  [H2]  ────┘
-             W1        W2
-           (2×2)     (2×1)
+    subgraph Hidden["Hidden Layer\n(2 neurons)"]
+        H1["H1"]
+        H2["H2"]
+    end
+
+    subgraph Output["Output Layer\n(1 neuron)"]
+        Out["Out"]
+    end
+
+    A --> |W1| H1
+    A --> |W1| H2
+    B --> |W1| H1
+    B --> |W1| H2
+    H1 --> |W2| Out
+    H2 --> |W2| Out
 ```
+
+**Weight matrices**: W1 (2×2), W2 (2×1)
 
 ### 6.2 Forward Pass Operations
 
-```
-Step 1: Hidden = Input × W1
-        (1×2) × (2×2) = (1×2)
+```mermaid
+flowchart TD
+    S1["Step 1: Hidden = Input × W1\n(1×2) × (2×2) = (1×2)"]
+    S2["Step 2: Hidden = Hidden + Bias1\nAdd bias vector to each row"]
+    S3["Step 3: Hidden = ReLU(Hidden)\nApply max(0, x) element-wise"]
+    S4["Step 4: Output = Hidden × W2\n(1×2) × (2×1) = (1×1)"]
+    S5["Step 5: Output = Output + Bias2\nAdd bias (scalar)"]
+    S6["Step 6: Output = ReLU(Output)\nFinal activation"]
 
-Step 2: Hidden = Hidden + Bias1
-        Add bias vector to each row
-
-Step 3: Hidden = ReLU(Hidden)
-        Apply max(0, x) element-wise
-
-Step 4: Output = Hidden × W2
-        (1×2) × (2×1) = (1×1)
-
-Step 5: Output = Output + Bias2
-        Add bias (scalar)
-
-Step 6: Output = ReLU(Output)
-        Final activation
+    S1 --> S2 --> S3 --> S4 --> S5 --> S6
 ```
 
 ### 6.3 XOR Solution
