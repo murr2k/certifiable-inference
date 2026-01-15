@@ -31,7 +31,7 @@ Now there's enormous pressure to add AI to these same systems:
 ### 1.3 The Problem: Incompatible Worlds
 
 ```mermaid
-flowchart LR
+flowchart TD
     subgraph ML["Modern ML World"]
         A["PyTorch / TensorFlow"]
         B["IEEE-754 floating point"]
